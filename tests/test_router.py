@@ -126,3 +126,25 @@ def test_bad_key_does_not_retry(monkeypatch):
     with pytest.raises(RuntimeError):
         deepseek().complete("hi")
     assert len(sent) == 1
+
+
+def test_media_resolution_is_sent(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    sent = _patch(monkeypatch, [(200, {"candidates": [{"content": {"parts": [{"text": "ok"}]}}]})])
+    from llm_router import Gemini
+    Gemini(["m"], media_resolution="MEDIA_RESOLUTION_LOW").complete("hi", images=[(b"x", "image/jpeg")])
+    assert sent[0][2]["generationConfig"]["mediaResolution"] == "MEDIA_RESOLUTION_LOW"
+
+
+def test_gemini_safety_refusal_is_blocked_not_retried_elsewhere(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    from llm_router import Blocked, Gemini
+    sent = _patch(monkeypatch, [(200, {"candidates": [{"finishReason": "SAFETY"}]}), (200, {"candidates": [{"content": {"parts": [{"text": "x"}]}}]})])
+    with pytest.raises(Blocked):
+        Gemini(["a", "b"]).complete("hi")
+    assert len(sent) == 1                                   # the second model was not asked
+    ok = Fake("b", "from b")
+    with pytest.raises(Blocked):                           # and the Router does not hide it behind a backup provider
+        _patch(monkeypatch, [(200, {"promptFeedback": {"blockReason": "SAFETY"}})])
+        Router([Gemini(["a"]), ok])("hi")
+    assert ok.calls == 0

@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, List, Optional, Sequence, Tuple
 
 from . import _http
-from .core import Reply
+from .core import Blocked, Reply
 
 
 def _image(item: Any) -> Tuple[str, str]:
@@ -45,9 +45,11 @@ class Gemini(Provider):
     name = "gemini"
     DEFAULT_MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"]
 
-    def __init__(self, models: Optional[Sequence[str]] = None, key_env: str = "GEMINI_API_KEY", thinking: bool = False):
+    def __init__(self, models: Optional[Sequence[str]] = None, key_env: str = "GEMINI_API_KEY", thinking: bool = False,
+                 media_resolution: str = ""):
+        """media_resolution: e.g. "MEDIA_RESOLUTION_LOW" reads pictures at low resolution (about a quarter of the tokens)."""
         self.models = list(models or ([os.environ["GEMINI_MODEL"]] if os.environ.get("GEMINI_MODEL") else []) + self.DEFAULT_MODELS)
-        self.key_env, self.thinking = key_env, thinking
+        self.key_env, self.thinking, self.media_resolution = key_env, thinking, media_resolution
 
     def complete(self, prompt, *, system=None, images=None, json=False, max_tokens=None, temperature=None, timeout=60) -> Reply:
         key = self._key(self.key_env)
@@ -65,6 +67,8 @@ class Gemini(Provider):
             gen["maxOutputTokens"] = int(max_tokens)
         if temperature is not None:
             gen["temperature"] = temperature
+        if self.media_resolution:
+            gen["mediaResolution"] = self.media_resolution
         if not self.thinking:
             gen["thinkingConfig"] = {"thinkingBudget": 0}                   # thinking tokens are billed and rarely needed
         if gen:
@@ -75,6 +79,9 @@ class Gemini(Provider):
                 status, data = _http.post_json(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent",
                                                {"x-goog-api-key": key}, body, timeout)
                 if status == 200:
+                    block = (data.get("promptFeedback") or {}).get("blockReason") or ((data.get("candidates") or [{}])[0].get("finishReason") == "SAFETY" and "SAFETY")
+                    if block:                                               # Gemini itself refused to look at / answer this: not a failure to retry elsewhere
+                        raise Blocked(f"blocked by Gemini's own safety filter ({block})")
                     try:
                         text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
                     except (KeyError, IndexError, TypeError):

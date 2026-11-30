@@ -16,6 +16,11 @@ class LLMError(RuntimeError):
         self.errors = errors or []
 
 
+class Blocked(RuntimeError):
+    """The AI service refused to answer because of its own safety filter (Gemini). Router.ask() does not hide it behind a backup provider:
+    it is raised as it is, so the caller can treat the content as unsafe."""
+
+
 @dataclass
 class Reply:
     text: str
@@ -73,6 +78,8 @@ class Router:
                     reply = p.complete(prompt, system=system, images=images, json=json, max_tokens=max_tokens, temperature=temperature, timeout=timeout)
                 else:                                                      # a plain callable
                     reply = Reply(str(p(prompt, system=system, images=images, json=json, max_tokens=max_tokens, temperature=temperature)), provider=name)
+            except Blocked:
+                raise
             except Exception as e:                                         # one provider failing is normal: try the next
                 msg = f"{name}: {str(e)[:160]}"
                 errors.append(msg)
