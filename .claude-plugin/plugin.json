@@ -1,6 +1,6 @@
 {
   "name": "llm-router",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Provider-independent LLM calls with automatic fallback (Gemini, Claude, OpenAI, DeepSeek, Groq, OpenRouter, Ollama).",
   "skills": "./skills",
   "agents": "./agents"

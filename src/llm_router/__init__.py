@@ -14,4 +14,4 @@ from .providers import Provider, Gemini, OpenAICompat, Anthropic, gemini, deepse
 
 __all__ = ["LLM", "Blocked", "Reply", "Router", "LLMError", "extract_json", "Provider", "Gemini", "OpenAICompat", "Anthropic",
            "gemini", "deepseek", "openai", "anthropic", "groq", "openrouter", "ollama"]
-__version__ = "0.1.0"
+__version__ = "0.2.0"

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "llm-router"
-version = "0.1.0"
+version = "0.2.0"
 description = "One call for any text/vision AI (Gemini, Claude, OpenAI, DeepSeek, Groq, OpenRouter, Ollama) with automatic fallback. No dependencies."
 readme = "README.md"
 requires-python = ">=3.9"
